@@ -1,0 +1,29 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: CatalogService
+  datasource.url: jdbc:h2:mem:pharmacy_catalog_db
+  datasource.username: sa
+  datasource.password: 
+  datasource.driver-class-name: org.h2.Driver
+  jpa.hibernate.ddl-auto: create-drop
+  jpa.show-sql: true
+  jpa.properties.hibernate.format_sql: true
+  jpa.properties.hibernate.dialect: org.hibernate.dialect.H2Dialect
+  h2.console.enabled: true
+  servlet.multipart.enabled: true
+  servlet.multipart.max-file-size: 5MB
+  servlet.multipart.max-request-size: 5MB
+  sleuth:
+    sampler:
+      probability: 1.0
+  zipkin:
+    base-url: http://localhost:9411
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,env,metrics,loggers

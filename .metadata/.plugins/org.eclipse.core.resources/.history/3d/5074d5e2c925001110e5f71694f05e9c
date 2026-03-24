@@ -1,0 +1,5 @@
+package com.pharmacy.auth.exception;
+
+public class GlobalExceptionHandler {
+
+}

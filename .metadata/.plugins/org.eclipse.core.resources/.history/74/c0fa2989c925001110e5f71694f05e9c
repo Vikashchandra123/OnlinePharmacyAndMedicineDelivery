@@ -1,0 +1,5 @@
+package com.pharmacy.auth.security;
+
+public class SecurityConfig {
+
+}

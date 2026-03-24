@@ -1,0 +1,28 @@
+package com.pharmacy.order.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.jdbc.DataSourceBuilder;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+
+import javax.sql.DataSource;
+
+@Configuration
+public class DataSourceConfig {
+
+    // Primary datasource — pharmacy_order_db
+    @Bean
+    @Primary
+    @ConfigurationProperties(prefix = "spring.datasource")
+    public DataSource orderDataSource() {
+        return DataSourceBuilder.create().build();
+    }
+
+    // Secondary datasource — pharmacy_auth_db
+    @Bean(name = "authDataSource")
+    @ConfigurationProperties(prefix = "auth.datasource")
+    public DataSource authDataSource() {
+        return DataSourceBuilder.create().build();
+    }
+}

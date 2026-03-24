@@ -1,0 +1,24 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: pharmacy-order
+  datasource.url: jdbc:h2:mem:pharmacy_order_db
+  datasource.username: sa
+  datasource.password: 
+  datasource.driver-class-name: org.h2.Driver
+  jpa.hibernate.ddl-auto: create-drop
+  jpa.show-sql: true
+  h2.console.enabled: true
+  sleuth:
+    sampler:
+      probability: 1.0
+  zipkin:
+    base-url: http://localhost:9411
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,env,metrics,loggers

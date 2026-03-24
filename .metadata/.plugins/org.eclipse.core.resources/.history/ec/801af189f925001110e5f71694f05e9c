@@ -1,0 +1,184 @@
+package com.pharmacy.order.service;
+
+import com.pharmacy.order.dto.*;
+import com.pharmacy.order.entity.*;
+import com.pharmacy.order.enums.OrderStatus;
+import com.pharmacy.order.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class OrderService {
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private CartRepository cartRepository;
+
+    @Autowired
+    private AddressRepository addressRepository;
+
+    public OrderResponse checkout(String email, CheckoutRequest request) {
+        Cart cart = cartRepository.findByUserEmail(email)
+            .orElseThrow(() -> new RuntimeException("Cart is empty"));
+
+        if (cart.getItems().isEmpty()) {
+            throw new RuntimeException("Cart is empty");
+        }
+
+        Address address = addressRepository.findById(request.getAddressId())
+            .orElseThrow(() -> new RuntimeException("Address not found"));
+
+        boolean needsRx = cart.getItems().stream()
+            .anyMatch(CartItem::isRequiresPrescription);
+
+        Order order = new Order();
+        order.setUserEmail(email);
+        order.setDeliveryAddress(address);
+        order.setPrescriptionId(request.getPrescriptionId());
+        order.setDeliverySlot(request.getDeliverySlot());
+        order.setStatus(needsRx ?
+            OrderStatus.PRESCRIPTION_PENDING :
+            OrderStatus.PAYMENT_PENDING);
+
+        BigDecimal total = cart.getItems().stream()
+            .map(i -> i.getPrice()
+                .multiply(BigDecimal.valueOf(i.getQuantity())))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        order.setTotalAmount(total);
+        Order savedOrder = orderRepository.save(order);
+
+        List<OrderItem> orderItems = cart.getItems().stream()
+            .map(cartItem -> {
+                OrderItem oi = new OrderItem();
+                oi.setOrder(savedOrder);
+                oi.setMedicineId(cartItem.getMedicineId());
+                oi.setMedicineName(cartItem.getMedicineName());
+                oi.setPrice(cartItem.getPrice());
+                oi.setQuantity(cartItem.getQuantity());
+                oi.setSubtotal(cartItem.getPrice()
+                    .multiply(BigDecimal.valueOf(
+                        cartItem.getQuantity())));
+                return oi;
+            }).collect(Collectors.toList());
+
+        savedOrder.setItems(orderItems);
+        cart.getItems().clear();
+        cartRepository.save(cart);
+
+        return mapToDTO(orderRepository.save(savedOrder));
+    }
+
+    public List<OrderResponse> getMyOrders(String email) {
+        return orderRepository
+            .findByUserEmailOrderByCreatedAtDesc(email)
+            .stream().map(this::mapToDTO).collect(Collectors.toList());
+    }
+
+    public OrderResponse getOrderById(Long orderId, String email) {
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new RuntimeException("Order not found"));
+
+        if (!order.getUserEmail().equals(email)) {
+            throw new RuntimeException("Unauthorized");
+        }
+        return mapToDTO(order);
+    }
+
+    public OrderResponse cancelOrder(Long orderId, String email) {
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new RuntimeException("Order not found"));
+
+        if (!order.getUserEmail().equals(email)) {
+            throw new RuntimeException("Unauthorized");
+        }
+
+        if (order.getStatus() == OrderStatus.DELIVERED ||
+            order.getStatus() == OrderStatus.CUSTOMER_CANCELLED) {
+            throw new RuntimeException("Order cannot be cancelled");
+        }
+
+        order.setStatus(OrderStatus.CUSTOMER_CANCELLED);
+        return mapToDTO(orderRepository.save(order));
+    }
+
+    private OrderResponse mapToDTO(Order order) {
+        OrderResponse dto = new OrderResponse();
+        dto.setId(order.getId());
+        dto.setStatus(order.getStatus());
+        dto.setTotalAmount(order.getTotalAmount());
+        dto.setPrescriptionId(order.getPrescriptionId());
+        dto.setDeliverySlot(order.getDeliverySlot());
+        dto.setCreatedAt(order.getCreatedAt());
+
+        if (order.getDeliveryAddress() != null) {
+            AddressDTO addrDTO = new AddressDTO();
+            addrDTO.setId(order.getDeliveryAddress().getId());
+            addrDTO.setFullName(order.getDeliveryAddress().getFullName());
+            addrDTO.setCity(order.getDeliveryAddress().getCity());
+            addrDTO.setState(order.getDeliveryAddress().getState());
+            addrDTO.setPincode(order.getDeliveryAddress().getPincode());
+            dto.setDeliveryAddress(addrDTO);
+        }
+
+        if (order.getItems() != null) {
+            List<OrderItemDTO> itemDTOs = order.getItems().stream()
+                .map(i -> {
+                    OrderItemDTO oi = new OrderItemDTO();
+                    oi.setId(i.getId());
+                    oi.setMedicineId(i.getMedicineId());
+                    oi.setMedicineName(i.getMedicineName());
+                    oi.setPrice(i.getPrice());
+                    oi.setQuantity(i.getQuantity());
+                    oi.setSubtotal(i.getSubtotal());
+                    return oi;
+                }).collect(Collectors.toList());
+            dto.setItems(itemDTOs);
+        }
+
+        return dto;
+    }
+}
+```
+
+---
+
+## Summary of what changed
+
+| Before | After |
+|---|---|
+| Each service had its own `users` table | Order Service reads users from Auth DB directly |
+| Manual user copying needed | No manual copying needed ever again |
+| Used `userId` (Long) | Uses `userEmail` (String) from JWT |
+| `UserDetailsServiceImpl` used JPA | Now uses JDBC to query Auth DB |
+
+---
+
+## Now restart Order Service and test
+```
+Right click project
+→ Run As
+→ Spring Boot App
+```
+
+Test in Postman:
+```
+POST http://localhost:8083/api/orders/addresses
+Authorization: Bearer your_token
+Content-Type: application/json
+
+{
+    "fullName": "John Doe",
+    "mobile": "9876543210",
+    "addressLine1": "123 Main Street",
+    "city": "Mumbai",
+    "state": "Maharashtra",
+    "pincode": "400001",
+    "default": true
+}

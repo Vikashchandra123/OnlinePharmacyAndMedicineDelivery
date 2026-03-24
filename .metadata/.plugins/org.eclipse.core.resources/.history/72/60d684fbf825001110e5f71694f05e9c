@@ -1,0 +1,44 @@
+package com.pharmacy.order.controller;
+
+import com.pharmacy.order.dto.AddressDTO;
+import com.pharmacy.order.repository.UserRepository;
+import com.pharmacy.order.service.AddressService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/orders/addresses")
+public class AddressController {
+
+    @Autowired
+    private AddressService addressService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @PostMapping
+    public ResponseEntity<AddressDTO> saveAddress(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestBody AddressDTO request) {
+        Long userId = getUserId(userDetails);
+        return ResponseEntity.ok(addressService.saveAddress(userId, request));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<AddressDTO>> getMyAddresses(
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Long userId = getUserId(userDetails);
+        return ResponseEntity.ok(addressService.getMyAddresses(userId));
+    }
+
+    private Long getUserId(UserDetails userDetails) {
+        return userRepository.findByEmail(userDetails.getUsername())
+            .orElseThrow(() -> new RuntimeException("User not found"))
+            .getId();
+    }
+}

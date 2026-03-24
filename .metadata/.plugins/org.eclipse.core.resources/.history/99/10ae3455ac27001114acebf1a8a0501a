@@ -1,0 +1,56 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: pharmacy-gateway
+  cloud:
+    gateway:
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+      routes:
+
+        # Auth Service — PUBLIC (no JWT filter)
+        - id: auth-service
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/auth/**
+
+        # Catalog Service — public browse, JWT for prescriptions
+        - id: catalog-service
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/catalog/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Order Service — JWT required
+        - id: order-service
+          uri: http://localhost:8083
+          predicates:
+            - Path=/api/orders/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Admin Service — JWT + ADMIN role required
+        - id: admin-service
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/admin/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+jwt:
+  secret: cGhhcm1hY3ktc3VwZXItc2VjcmV0LWtleS0yMDI0LXNwcmluZy1ib290LWp3dA==
+```
+
+---
+
+## Step 4 — Create packages
+```
+com.pharmacy.gateway.filter
+com.pharmacy.gateway.util

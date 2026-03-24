@@ -1,0 +1,156 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: pharmacy-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: pharmacy_auth_db
+      MYSQL_USER: pharmacy
+      MYSQL_PASSWORD: pharmacy
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - pharmacy-network
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: pharmacy-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - pharmacy-network
+
+  zipkin:
+    image: openzipkin/zipkin
+    container_name: pharmacy-zipkin
+    ports:
+      - "9411:9411"
+    networks:
+      - pharmacy-network
+
+  eureka:
+    image: openjdk:21-jdk
+    container_name: pharmacy-eureka
+    working_dir: /app
+    ports:
+      - "8761:8761"
+    volumes:
+      - ./pharmacy-eureka/target/pharmacy-eureka-0.0.1-SNAPSHOT.jar:/app/app.jar
+    command: java -jar app.jar
+    depends_on:
+      - mysql
+    networks:
+      - pharmacy-network
+
+  config-server:
+    image: openjdk:21-jdk
+    container_name: pharmacy-config-server
+    working_dir: /app
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./pharmacy-config-server/target/pharmacy-config-server-0.0.1-SNAPSHOT.jar:/app/app.jar
+    command: java -jar app.jar
+    depends_on:
+      - eureka
+    networks:
+      - pharmacy-network
+
+  auth-service:
+    image: openjdk:21-jdk
+    container_name: pharmacy-auth
+    working_dir: /app
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./pharmacy-auth/target/pharmacy-auth-0.0.1-SNAPSHOT.jar:/app/app.jar
+    command: java -jar app.jar
+    depends_on:
+      - config-server
+      - mysql
+      - rabbitmq
+    networks:
+      - pharmacy-network
+
+  catalog-service:
+    image: openjdk:21-jdk
+    container_name: pharmacy-catalog
+    working_dir: /app
+    ports:
+      - "8082:8082"
+    volumes:
+      - ./CatalogService/target/demo-0.0.1-SNAPSHOT.jar:/app/app.jar
+      - ./uploads:/app/uploads
+    command: java -jar app.jar
+    depends_on:
+      - config-server
+      - mysql
+      - rabbitmq
+    networks:
+      - pharmacy-network
+
+  order-service:
+    image: openjdk:21-jdk
+    container_name: pharmacy-order
+    working_dir: /app
+    ports:
+      - "8083:8083"
+    volumes:
+      - ./pharmacy-order/target/pharmacy-order-0.0.1-SNAPSHOT.jar:/app/app.jar
+    command: java -jar app.jar
+    depends_on:
+      - config-server
+      - mysql
+      - rabbitmq
+    networks:
+      - pharmacy-network
+
+  admin-service:
+    image: openjdk:21-jdk
+    container_name: pharmacy-admin
+    working_dir: /app
+    ports:
+      - "8084:8084"
+    volumes:
+      - ./pharmacy-admin/target/pharmacy-admin-0.0.1-SNAPSHOT.jar:/app/app.jar
+    command: java -jar app.jar
+    depends_on:
+      - config-server
+      - mysql
+      - rabbitmq
+    networks:
+      - pharmacy-network
+
+  gateway:
+    image: openjdk:21-jdk
+    container_name: pharmacy-gateway
+    working_dir: /app
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./pharmacy-gateway/target/pharmacy-gateway-0.0.1-SNAPSHOT.jar:/app/app.jar
+    command: java -jar app.jar
+    depends_on:
+      - config-server
+      - auth-service
+      - catalog-service
+      - order-service
+      - admin-service
+    networks:
+      - pharmacy-network
+
+volumes:
+  mysql_data:
+
+networks:
+  pharmacy-network:
+    driver: bridge

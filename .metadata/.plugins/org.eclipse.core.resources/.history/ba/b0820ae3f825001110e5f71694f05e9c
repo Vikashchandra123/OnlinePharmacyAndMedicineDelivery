@@ -1,0 +1,66 @@
+package com.pharmacy.order.controller;
+
+import com.pharmacy.order.dto.*;
+import com.pharmacy.order.service.CartService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/orders/cart")
+public class CartController {
+
+    @Autowired
+    private CartService cartService;
+
+    @Autowired
+    private com.pharmacy.order.repository.UserRepository userRepository;
+
+    @GetMapping
+    public ResponseEntity<CartDTO> getCart(
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Long userId = getUserId(userDetails);
+        return ResponseEntity.ok(cartService.getCart(userId));
+    }
+
+    @PostMapping("/items")
+    public ResponseEntity<CartDTO> addItem(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestBody CartItemRequest request) {
+        Long userId = getUserId(userDetails);
+        return ResponseEntity.ok(cartService.addItem(userId, request));
+    }
+
+    @PutMapping("/items/{itemId}")
+    public ResponseEntity<CartDTO> updateItem(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long itemId,
+            @RequestParam int quantity) {
+        Long userId = getUserId(userDetails);
+        return ResponseEntity.ok(cartService.updateItem(userId, itemId, quantity));
+    }
+
+    @DeleteMapping("/items/{itemId}")
+    public ResponseEntity<CartDTO> removeItem(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long itemId) {
+        Long userId = getUserId(userDetails);
+        return ResponseEntity.ok(cartService.removeItem(userId, itemId));
+    }
+
+    @DeleteMapping
+    public ResponseEntity<String> clearCart(
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Long userId = getUserId(userDetails);
+        cartService.clearCart(userId);
+        return ResponseEntity.ok("Cart cleared");
+    }
+
+    private Long getUserId(UserDetails userDetails) {
+        return userRepository.findByEmail(userDetails.getUsername())
+            .orElseThrow(() -> new RuntimeException("User not found"))
+            .getId();
+    }
+}

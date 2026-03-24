@@ -1,0 +1,150 @@
+package com.pharmacy.order.service;
+
+import com.pharmacy.order.dto.*;
+import com.pharmacy.order.entity.*;
+import com.pharmacy.order.enums.OrderStatus;
+import com.pharmacy.order.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class OrderService {
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private CartRepository cartRepository;
+
+    @Autowired
+    private AddressRepository addressRepository;
+
+    // Checkout
+    public OrderResponse checkout(Long userId, CheckoutRequest request) {
+        Cart cart = cartRepository.findByUserId(userId)
+            .orElseThrow(() -> new RuntimeException("Cart is empty"));
+
+        if (cart.getItems().isEmpty()) {
+            throw new RuntimeException("Cart is empty");
+        }
+
+        Address address = addressRepository.findById(request.getAddressId())
+            .orElseThrow(() -> new RuntimeException("Address not found"));
+
+        boolean needsRx = cart.getItems().stream()
+            .anyMatch(CartItem::isRequiresPrescription);
+
+        Order order = new Order();
+        order.setUserId(userId);
+        order.setDeliveryAddress(address);
+        order.setPrescriptionId(request.getPrescriptionId());
+        order.setDeliverySlot(request.getDeliverySlot());
+        order.setStatus(needsRx ?
+            OrderStatus.PRESCRIPTION_PENDING : OrderStatus.PAYMENT_PENDING);
+
+        BigDecimal total = cart.getItems().stream()
+            .map(i -> i.getPrice().multiply(BigDecimal.valueOf(i.getQuantity())))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        order.setTotalAmount(total);
+
+        Order savedOrder = orderRepository.save(order);
+
+        List<OrderItem> orderItems = cart.getItems().stream()
+            .map(cartItem -> {
+                OrderItem oi = new OrderItem();
+                oi.setOrder(savedOrder);
+                oi.setMedicineId(cartItem.getMedicineId());
+                oi.setMedicineName(cartItem.getMedicineName());
+                oi.setPrice(cartItem.getPrice());
+                oi.setQuantity(cartItem.getQuantity());
+                oi.setSubtotal(cartItem.getPrice().multiply(
+                    BigDecimal.valueOf(cartItem.getQuantity())));
+                return oi;
+            }).collect(Collectors.toList());
+
+        savedOrder.setItems(orderItems);
+        cart.getItems().clear();
+        cartRepository.save(cart);
+
+        return mapToDTO(orderRepository.save(savedOrder));
+    }
+
+    // Get all orders for user
+    public List<OrderResponse> getMyOrders(Long userId) {
+        return orderRepository.findByUserIdOrderByCreatedAtDesc(userId)
+            .stream().map(this::mapToDTO).collect(Collectors.toList());
+    }
+
+    // Get order by id
+    public OrderResponse getOrderById(Long orderId, Long userId) {
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new RuntimeException("Order not found"));
+
+        if (!order.getUserId().equals(userId)) {
+            throw new RuntimeException("Unauthorized");
+        }
+        return mapToDTO(order);
+    }
+
+    // Cancel order
+    public OrderResponse cancelOrder(Long orderId, Long userId) {
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new RuntimeException("Order not found"));
+
+        if (!order.getUserId().equals(userId)) {
+            throw new RuntimeException("Unauthorized");
+        }
+
+        if (order.getStatus() == OrderStatus.DELIVERED ||
+            order.getStatus() == OrderStatus.CUSTOMER_CANCELLED) {
+            throw new RuntimeException("Order cannot be cancelled");
+        }
+
+        order.setStatus(OrderStatus.CUSTOMER_CANCELLED);
+        return mapToDTO(orderRepository.save(order));
+    }
+
+    // Map to DTO
+    private OrderResponse mapToDTO(Order order) {
+        OrderResponse dto = new OrderResponse();
+        dto.setId(order.getId());
+        dto.setUserId(order.getUserId());
+        dto.setStatus(order.getStatus());
+        dto.setTotalAmount(order.getTotalAmount());
+        dto.setPrescriptionId(order.getPrescriptionId());
+        dto.setDeliverySlot(order.getDeliverySlot());
+        dto.setCreatedAt(order.getCreatedAt());
+
+        if (order.getDeliveryAddress() != null) {
+            AddressDTO addrDTO = new AddressDTO();
+            addrDTO.setId(order.getDeliveryAddress().getId());
+            addrDTO.setFullName(order.getDeliveryAddress().getFullName());
+            addrDTO.setCity(order.getDeliveryAddress().getCity());
+            addrDTO.setState(order.getDeliveryAddress().getState());
+            addrDTO.setPincode(order.getDeliveryAddress().getPincode());
+            dto.setDeliveryAddress(addrDTO);
+        }
+
+        if (order.getItems() != null) {
+            List<OrderItemDTO> itemDTOs = order.getItems().stream()
+                .map(i -> {
+                    OrderItemDTO oi = new OrderItemDTO();
+                    oi.setId(i.getId());
+                    oi.setMedicineId(i.getMedicineId());
+                    oi.setMedicineName(i.getMedicineName());
+                    oi.setPrice(i.getPrice());
+                    oi.setQuantity(i.getQuantity());
+                    oi.setSubtotal(i.getSubtotal());
+                    return oi;
+                }).collect(Collectors.toList());
+            dto.setItems(itemDTOs);
+        }
+
+        return dto;
+    }
+}
