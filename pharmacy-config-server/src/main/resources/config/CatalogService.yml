@@ -12,21 +12,20 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+    defer-datasource-initialization: true
     show-sql: true
     properties:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.MySQLDialect
+  sql:
+    init:
+      mode: always
   servlet:
     multipart:
       enabled: true
       max-file-size: 5MB
       max-request-size: 5MB
-  sleuth:
-    sampler:
-      probability: 1.0
-  zipkin:
-    base-url: http://zipkin:9411
   rabbitmq:
     host: rabbitmq
     port: 5672
@@ -39,7 +38,24 @@ eureka:
       defaultZone: http://eureka:8761/eureka/
 
 management:
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: http://zipkin:9411/api/v2/spans
   endpoints:
     web:
       exposure:
         include: health,info,env,metrics,loggers
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+openapi:
+  title: Pharmacy Catalog Service API
+  version: 1.0.0
+  description: API documentation for Pharmacy Catalog Service

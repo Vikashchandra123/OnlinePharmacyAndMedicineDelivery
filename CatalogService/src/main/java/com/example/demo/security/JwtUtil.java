@@ -5,14 +5,18 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Component
 public class JwtUtil {
@@ -39,9 +43,8 @@ public class JwtUtil {
             .compact();
     }
 
-    public boolean validateToken(String token, UserDetails userDetails) {
-        final String username = extractUsername(token);
-        return username.equals(userDetails.getUsername())
+    public boolean validateToken(String token, String username) {
+        return username.equals(extractUsername(token))
             && !isTokenExpired(token);
     }
 
@@ -51,6 +54,20 @@ public class JwtUtil {
 
     public Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
+    }
+
+    public Collection<SimpleGrantedAuthority> extractAuthorities(String token) {
+        Object rolesClaim = extractAllClaims(token).get("roles");
+
+        if (!(rolesClaim instanceof List<?> roles)) {
+            return List.of();
+        }
+
+        return roles.stream()
+            .map(this::mapRoleToAuthority)
+            .filter(authority -> authority != null && !authority.isBlank())
+            .map(SimpleGrantedAuthority::new)
+            .collect(Collectors.toList());
     }
 
     public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
@@ -73,5 +90,14 @@ public class JwtUtil {
     private SecretKey getSignKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secret);
         return Keys.hmacShaKeyFor(keyBytes);
+    }
+
+    private String mapRoleToAuthority(Object roleEntry) {
+        if (roleEntry instanceof Map<?, ?> roleMap) {
+            Object authority = roleMap.get("authority");
+            return authority != null ? authority.toString() : null;
+        }
+
+        return roleEntry != null ? roleEntry.toString() : null;
     }
 }

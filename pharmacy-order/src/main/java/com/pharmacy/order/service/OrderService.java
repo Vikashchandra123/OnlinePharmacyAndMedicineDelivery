@@ -78,6 +78,11 @@ public class OrderService {
         order.setTotalAmount(total);
         Order savedOrder = orderRepository.save(order);
 
+        if (request.getPrescriptionId() != null) {
+            catalogClient.assignPrescriptionOrder(
+                request.getPrescriptionId(), savedOrder.getId());
+        }
+
         List<OrderItem> orderItems = cart.getItems().stream()
             .map(cartItem -> {
                 OrderItem oi = new OrderItem();

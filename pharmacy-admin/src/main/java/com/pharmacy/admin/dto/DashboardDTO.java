@@ -28,6 +28,6 @@ public class DashboardDTO {
     public void setLowStockMedicines(long lowStockMedicines) { this.lowStockMedicines = lowStockMedicines; }
     public void setTotalMedicines(long totalMedicines) { this.totalMedicines = totalMedicines; }
     public void setTotalCategories(long totalCategories) { this.totalCategories = totalCategories; }
-    public void setTotalRevenue(BigDecimal totalRevenue) { this.totalRevenue = totalRevenue; }
+    public void setTotalRevenue(BigDecimal bigDecimal) { this.totalRevenue = bigDecimal; }
     public void setRecentOrders(List<OrderSummaryDTO> recentOrders) { this.recentOrders = recentOrders; }
 }

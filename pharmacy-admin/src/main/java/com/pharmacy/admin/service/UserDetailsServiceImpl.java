@@ -29,10 +29,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
         String sql = "SELECT email, password, role FROM users WHERE email = ?";
 
-        try {
-            Connection conn = DriverManager.getConnection(
-                authDbUrl, authDbUsername, authDbPassword);
-            PreparedStatement ps = conn.prepareStatement(sql);
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, email);
             ResultSet rs = ps.executeQuery();
 
@@ -40,8 +38,6 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 String userEmail = rs.getString("email");
                 String password = rs.getString("password");
                 String role = rs.getString("role");
-
-                rs.close(); ps.close(); conn.close();
 
                 return new User(
                     userEmail,
@@ -56,5 +52,10 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         } catch (Exception e) {
             throw new UsernameNotFoundException("Error: " + e.getMessage());
         }
+    }
+
+    protected Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(
+            authDbUrl, authDbUsername, authDbPassword);
     }
 }

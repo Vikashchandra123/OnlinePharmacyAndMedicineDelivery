@@ -17,8 +17,7 @@ public class AdminPrescriptionService {
     private PrescriptionRepository prescriptionRepository;
 
     public List<Prescription> getPendingPrescriptions() {
-        return prescriptionRepository.findByStatus(
-            PrescriptionStatus.PENDING);
+        return prescriptionRepository.findByStatus(PrescriptionStatus.PENDING);
     }
 
     public List<Prescription> getAllPrescriptions() {
@@ -27,14 +26,12 @@ public class AdminPrescriptionService {
 
     public Prescription reviewPrescription(Long id,
                                             PrescriptionReviewRequest request) {
-        Prescription p = prescriptionRepository.findById(id)
+        Prescription prescription = prescriptionRepository.findById(id)
             .orElseThrow(() ->
                 new RuntimeException("Prescription not found: " + id));
-
-        p.setStatus(request.getStatus());
-        p.setReviewNote(request.getReviewNote());
-        p.setReviewedAt(LocalDateTime.now());
-
-        return prescriptionRepository.save(p);
+        prescription.setStatus(request.getStatus());
+        prescription.setReviewNote(request.getReviewNote());
+        prescription.setReviewedAt(LocalDateTime.now());
+        return prescriptionRepository.save(prescription);
     }
 }

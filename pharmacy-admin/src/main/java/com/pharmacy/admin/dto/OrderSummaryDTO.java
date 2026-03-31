@@ -22,7 +22,8 @@ public class OrderSummaryDTO {
 
     public void setId(Long id) { this.id = id; }
     public void setUserEmail(String userEmail) { this.userEmail = userEmail; }
-    public void setStatus(OrderStatus status) { this.status = status; }
+    public void setStatus(OrderStatus orderStatus) { this.status = orderStatus; }
     public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
 }

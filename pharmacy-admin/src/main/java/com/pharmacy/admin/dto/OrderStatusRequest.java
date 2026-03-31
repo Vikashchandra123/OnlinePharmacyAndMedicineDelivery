@@ -4,10 +4,10 @@ import com.pharmacy.admin.enums.OrderStatus;
 
 public class OrderStatusRequest {
 
-    private OrderStatus status;
+    private String status;
 
     public OrderStatusRequest() {}
 
-    public OrderStatus getStatus() { return status; }
-    public void setStatus(OrderStatus status) { this.status = status; }
+    public String getStatus() { return status; }
+    public void setStatus(String string) { this.status = string; }
 }

@@ -1,5 +1,0 @@
-package com.pharmacy.order.entity;
-
-public class CartItem {
-
-}

@@ -1,5 +1,0 @@
-package com.pharmacy.admin.repository;
-
-public interface MedicineRepository {
-
-}

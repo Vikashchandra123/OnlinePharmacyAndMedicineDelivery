@@ -60,9 +60,13 @@ public class SecurityConfig {
                     "/api/catalog/categories/**"
                 ).permitAll()
                 .requestMatchers(
+                    "/api/catalog/prescriptions/*/assign-order/*"
+                ).permitAll()
+                .requestMatchers(
                     "/swagger-ui/**",
                     "/v3/api-docs/**",
-                    "/swagger-ui.html"
+                    "/swagger-ui.html",
+                    "/actuator/**"
                 ).permitAll()
                 .anyRequest().authenticated()
             )

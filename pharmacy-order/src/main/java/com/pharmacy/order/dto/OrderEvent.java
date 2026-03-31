@@ -1,8 +1,11 @@
 package com.pharmacy.order.dto;
 
 import com.pharmacy.order.enums.OrderStatus;
+import java.io.Serializable;
 
-public class OrderEvent {
+public class OrderEvent implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private Long orderId;
     private String userEmail;
     private OrderStatus status;

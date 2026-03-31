@@ -64,6 +64,22 @@ public class PrescriptionService {
         return mapToDTO(p);
     }
 
+    public PrescriptionResponseDTO getPrescriptionByOrderId(Long orderId) {
+        Prescription prescription = prescriptionRepository.findByOrderId(orderId)
+            .orElseThrow(() -> new RuntimeException(
+                "Prescription not found for order: " + orderId));
+        return mapToDTO(prescription);
+    }
+
+    public PrescriptionResponseDTO assignOrder(Long prescriptionId, Long orderId) {
+        Prescription prescription = prescriptionRepository.findById(prescriptionId)
+            .orElseThrow(() -> new RuntimeException(
+                "Prescription not found: " + prescriptionId));
+
+        prescription.setOrderId(orderId);
+        return mapToDTO(prescriptionRepository.save(prescription));
+    }
+
     public List<PrescriptionResponseDTO> getMyPrescriptions(Long userId) {
         return prescriptionRepository.findByUserId(userId)
                 .stream().map(this::mapToDTO).collect(Collectors.toList());

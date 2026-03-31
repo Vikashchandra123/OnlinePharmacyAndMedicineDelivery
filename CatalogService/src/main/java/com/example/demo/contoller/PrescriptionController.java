@@ -3,7 +3,13 @@ package com.example.demo.contoller;
 import com.example.demo.dto.PrescriptionResponseDTO;
 import com.example.demo.security.JwtUtil;
 import com.example.demo.service.PrescriptionService;
+import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -21,15 +27,25 @@ public class PrescriptionController {
     @Autowired
     private JwtUtil jwtUtil;
 
-    @PostMapping("/upload")
+    @Operation(
+            summary = "Upload a prescription file",
+            requestBody = @RequestBody(
+                    required = true,
+                    content = @Content(
+                            mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                            schema = @Schema(implementation = PrescriptionUploadRequest.class)
+                    )
+            )
+    )
+    @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<PrescriptionResponseDTO> uploadPrescription(
-            @RequestParam("file") MultipartFile file,
+            @RequestPart("file") MultipartFile file,
             @RequestHeader("Authorization") String authHeader) throws IOException {
 
         String token = authHeader.substring(7);
         String email = jwtUtil.extractUsername(token);
         // Use email hashcode as unique userId
-        Long userId = (long) Math.abs(email.hashCode());
+        Long userId = Integer.toUnsignedLong(email.hashCode());
 
         return ResponseEntity.ok(
             prescriptionService.uploadPrescription(file, userId));
@@ -42,13 +58,34 @@ public class PrescriptionController {
             prescriptionService.getPrescriptionById(id));
     }
 
+    @GetMapping("/order/{orderId}")
+    public ResponseEntity<PrescriptionResponseDTO> getByOrderId(
+            @PathVariable Long orderId) {
+        return ResponseEntity.ok(
+            prescriptionService.getPrescriptionByOrderId(orderId));
+    }
+
     @GetMapping("/my")
     public ResponseEntity<List<PrescriptionResponseDTO>> getMyPrescriptions(
             @RequestHeader("Authorization") String authHeader) {
         String token = authHeader.substring(7);
         String email = jwtUtil.extractUsername(token);
-        Long userId = (long) Math.abs(email.hashCode());
+        Long userId = Integer.toUnsignedLong(email.hashCode());
         return ResponseEntity.ok(
             prescriptionService.getMyPrescriptions(userId));
+    }
+
+    @Hidden
+    @PutMapping("/{prescriptionId}/assign-order/{orderId}")
+    public ResponseEntity<PrescriptionResponseDTO> assignOrder(
+            @PathVariable Long prescriptionId,
+            @PathVariable Long orderId) {
+        return ResponseEntity.ok(
+            prescriptionService.assignOrder(prescriptionId, orderId));
+    }
+
+    private static class PrescriptionUploadRequest {
+        @Schema(type = "string", format = "binary", description = "Prescription image or PDF file")
+        public MultipartFile file;
     }
 }

@@ -27,11 +27,9 @@ public class AdminOrderService {
         String sql = "SELECT id, user_email, status, total_amount, " +
                      "created_at FROM orders ORDER BY created_at DESC";
 
-        try {
-            Connection conn = DriverManager.getConnection(
-                orderDbUrl, orderDbUsername, orderDbPassword);
-            PreparedStatement ps = conn.prepareStatement(sql);
-            ResultSet rs = ps.executeQuery();
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
                 OrderSummaryDTO o = new OrderSummaryDTO();
@@ -43,7 +41,6 @@ public class AdminOrderService {
                     .toLocalDateTime());
                 orders.add(o);
             }
-            conn.close();
         } catch (Exception e) {
             throw new RuntimeException("Error fetching orders: "
                 + e.getMessage());
@@ -57,18 +54,15 @@ public class AdminOrderService {
         String selectSql = "SELECT id, user_email, status, " +
                            "total_amount, created_at FROM orders WHERE id = ?";
 
-        try {
-            Connection conn = DriverManager.getConnection(
-                orderDbUrl, orderDbUsername, orderDbPassword);
-
+        try (Connection conn = getConnection();
+             PreparedStatement updatePs = conn.prepareStatement(updateSql);
+             PreparedStatement selectPs = conn.prepareStatement(selectSql)) {
             // Update status
-            PreparedStatement updatePs = conn.prepareStatement(updateSql);
-            updatePs.setString(1, request.getStatus().name());
+            updatePs.setString(1, request.getStatus());
             updatePs.setLong(2, orderId);
             updatePs.executeUpdate();
 
             // Fetch updated order
-            PreparedStatement selectPs = conn.prepareStatement(selectSql);
             selectPs.setLong(1, orderId);
             ResultSet rs = selectPs.executeQuery();
 
@@ -80,10 +74,8 @@ public class AdminOrderService {
                 o.setTotalAmount(rs.getBigDecimal("total_amount"));
                 o.setCreatedAt(rs.getTimestamp("created_at")
                     .toLocalDateTime());
-                conn.close();
                 return o;
             }
-            conn.close();
             throw new RuntimeException("Order not found: " + orderId);
 
         } catch (RuntimeException e) {
@@ -92,5 +84,10 @@ public class AdminOrderService {
             throw new RuntimeException("Error updating order: "
                 + e.getMessage());
         }
+    }
+
+    protected Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(
+            orderDbUrl, orderDbUsername, orderDbPassword);
     }
 }

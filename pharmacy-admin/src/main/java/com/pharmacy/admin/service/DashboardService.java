@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.sql.*;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,33 +44,29 @@ public class DashboardService {
         dto.setTotalCategories(
             categoryRepository.findByIsActiveTrue().size());
         dto.setPendingPrescriptions(
-            prescriptionRepository.findByStatus(
-                PrescriptionStatus.PENDING).size());
+            prescriptionRepository.findByStatus(PrescriptionStatus.PENDING).size());
         dto.setLowStockMedicines(
             medicineRepository.findByStockLessThanAndIsActiveTrue(10).size());
 
         // From Order DB using JDBC
-        try {
-            Connection conn = DriverManager.getConnection(
-                orderDbUrl, orderDbUsername, orderDbPassword);
-
+        try (Connection conn = getConnection();
+             PreparedStatement ps1 = conn.prepareStatement(
+                 "SELECT COUNT(*) FROM orders");
+             PreparedStatement ps2 = conn.prepareStatement(
+                 "SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'PAID'");
+             PreparedStatement ps3 = conn.prepareStatement(
+                 "SELECT id, user_email, status, total_amount, created_at " +
+                 "FROM orders ORDER BY created_at DESC LIMIT 5")) {
             // Total orders
-            PreparedStatement ps1 = conn.prepareStatement(
-                "SELECT COUNT(*) FROM orders");
             ResultSet rs1 = ps1.executeQuery();
             if (rs1.next()) dto.setTotalOrders(rs1.getLong(1));
 
             // Total revenue
-            PreparedStatement ps2 = conn.prepareStatement(
-                "SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'PAID'");
             ResultSet rs2 = ps2.executeQuery();
             if (rs2.next()) dto.setTotalRevenue(
                 rs2.getBigDecimal(1));
 
             // Recent orders
-            PreparedStatement ps3 = conn.prepareStatement(
-                "SELECT id, user_email, status, total_amount, created_at " +
-                "FROM orders ORDER BY created_at DESC LIMIT 5");
             ResultSet rs3 = ps3.executeQuery();
             List<OrderSummaryDTO> recentOrders = new ArrayList<>();
             while (rs3.next()) {
@@ -85,8 +80,6 @@ public class DashboardService {
                 recentOrders.add(o);
             }
             dto.setRecentOrders(recentOrders);
-            conn.close();
-
         } catch (Exception e) {
             dto.setTotalOrders(0);
             dto.setTotalRevenue(BigDecimal.ZERO);
@@ -94,5 +87,10 @@ public class DashboardService {
         }
 
         return dto;
+    }
+
+    protected Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(
+            orderDbUrl, orderDbUsername, orderDbPassword);
     }
 }
